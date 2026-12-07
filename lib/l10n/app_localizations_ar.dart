@@ -669,4 +669,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get foCreated => 'تم إنشاء حساب ضابط الميدان بنجاح ✅';
+
+  @override
+  String get aiErrorNotConfigured =>
+      'مفتاح الذكاء الاصطناعي غير مُعد. ميزات الذكاء الاصطناعي غير متاحة.';
+
+  @override
+  String get aiErrorInvalidKey =>
+      'رفضت خدمة الذكاء الاصطناعي مفتاح الواجهة (مفتاح غير صالح).';
+
+  @override
+  String get aiErrorModelUnavailable =>
+      'نموذج الذكاء الاصطناعي غير متاح حالياً.';
+
+  @override
+  String get aiErrorRateLimited =>
+      'تم بلوغ حد الطلبات، يرجى المحاولة بعد قليل.';
+
+  @override
+  String get aiErrorNetwork =>
+      'تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من اتصالك بالإنترنت.';
+
+  @override
+  String get aiErrorGeneric => 'عذراً، تعذر على الذكاء الاصطناعي معالجة طلبك.';
 }

@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/settings_provider.dart';
 import '../add_fo_screen.dart';
 import '../constants/app_theme.dart';
+import '../services/ai_service.dart';
 import '../shared/chatbot_screen.dart';
 import 'manage_issue_types_screen.dart';
 import 'manage_users_screen.dart';
@@ -173,6 +174,12 @@ class AdminDashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
+              // ── AI INSIGHTS ────────────────────────────────
+              // Kept outside the stats FutureBuilder so it keeps its state
+              // and only regenerates on its own refresh button.
+              _AIInsightsCard(isArabic: isArabic),
+              const SizedBox(height: 24),
+
               // ── E: QUICK ACTIONS ───────────────────────────
               Text(l10n.quickActions, style: _sectionTitle(context)),
               const SizedBox(height: 12),
@@ -337,16 +344,21 @@ class AdminDashboardScreen extends StatelessWidget {
       AppTheme.primary),
     ];
 
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: cards.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, i) {
-          final (label, value, icon, color) = cards[i];
-          return _statCard(context, label, value, icon, color);
-        },
+    // Cards size to their content (no fixed height), so they never overflow
+    // regardless of font scale or locale; IntrinsicHeight keeps them equal.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              _statCard(context, cards[i].$1, cards[i].$2, cards[i].$3,
+                  cards[i].$4),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -358,6 +370,7 @@ class AdminDashboardScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: _cardDecoration(context),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -371,6 +384,8 @@ class AdminDashboardScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             value.toString(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -684,15 +699,25 @@ class AdminDashboardScreen extends StatelessWidget {
       BuildContext context, AppLocalizations l10n, bool isArabic) {
     final actions = _quickActions(context, l10n, isArabic);
 
+    // Tile height = padding + icon row + gaps + 1-line title + 2-line
+    // subtitle, scaled with the user's font size. Arabic glyphs need a
+    // taller line height than Latin ones.
+    final scaler = MediaQuery.textScalerOf(context);
+    final lineFactor = isArabic ? 1.7 : 1.4;
+    final textHeight = scaler.scale(13) * lineFactor +
+        scaler.scale(10.5) * lineFactor * 2;
+    const fixedHeight = 28 + 40 + 10 + 2 + 8; // padding, icon, gaps, slack
+    final tileExtent = (fixedHeight + textHeight).clamp(150.0, 400.0);
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: actions.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: 160,
+        mainAxisExtent: tileExtent,
       ),
       itemBuilder: (context, i) =>
           _quickActionTile(context, actions[i]),
@@ -710,6 +735,7 @@ class AdminDashboardScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -887,6 +913,401 @@ class AdminDashboardScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── AI INSIGHTS CARD ─────────────────────────────────────────────────
+class _AIInsightsCard extends StatefulWidget {
+  final bool isArabic;
+
+  const _AIInsightsCard({required this.isArabic});
+
+  @override
+  State<_AIInsightsCard> createState() => _AIInsightsCardState();
+}
+
+class _AIInsightsCardState extends State<_AIInsightsCard> {
+  static const _openStatuses = {'pending', 'approved', 'in_progress'};
+
+  bool _loading = true;
+  bool _loadFailed = false;
+  Map<String, dynamic>? _summary;
+  List<String> _aiInsights = [];
+  AIError? _aiError;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _generate();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AIInsightsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // AI text is in a fixed language — regenerate if the language changes.
+    if (oldWidget.isArabic != widget.isArabic) _generate();
+  }
+
+  Future<void> _generate() async {
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+
+    Map<String, dynamic>? summary;
+    List<String> insights = [];
+    try {
+      summary = await _buildSummary();
+      insights = await AIService.generateAdminInsights(
+        summary: summary,
+        isArabic: widget.isArabic,
+      );
+    } catch (_) {
+      // Fall through: rule-based insights (or an error if no summary).
+    }
+
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _summary = summary;
+      _aiInsights = insights;
+      _aiError = insights.isEmpty ? AIService.lastError : null;
+      _loadFailed = summary == null;
+      _loading = false;
+    });
+  }
+
+  DateTime? _date(dynamic value) =>
+      value is Timestamp ? value.toDate() : null;
+
+  // Aggregates only — raw issues are never sent to the AI.
+  Future<Map<String, dynamic>> _buildSummary() async {
+    final snap =
+    await FirebaseFirestore.instance.collection('issues').get();
+
+    final now = DateTime.now();
+    final weekAgo = now.subtract(const Duration(days: 7));
+    final twoWeeksAgo = now.subtract(const Duration(days: 14));
+
+    final byStatus = <String, int>{};
+    final byType = <String, int>{};
+    final thisWeekByType = <String, int>{};
+    int last7 = 0, prev7 = 0, unassignedApproved = 0, openCriticalHigh = 0;
+    double resolutionHoursTotal = 0;
+    int resolvedWithTimes = 0;
+
+    for (final doc in snap.docs) {
+      final data = doc.data();
+      final status = (data['status'] as String?) ?? 'pending';
+      final type = (data['issueType'] as String?) ?? 'Other';
+      final priority = data['priority'] as String?; // null → medium
+      final createdAt = _date(data['createdAt']);
+
+      byStatus[status] = (byStatus[status] ?? 0) + 1;
+      byType[type] = (byType[type] ?? 0) + 1;
+
+      if (createdAt != null) {
+        if (createdAt.isAfter(weekAgo)) {
+          last7++;
+          thisWeekByType[type] = (thisWeekByType[type] ?? 0) + 1;
+        } else if (createdAt.isAfter(twoWeeksAgo)) {
+          prev7++;
+        }
+      }
+
+      if (status == 'resolved') {
+        final updatedAt = _date(data['updatedAt']);
+        if (createdAt != null &&
+            updatedAt != null &&
+            !updatedAt.isBefore(createdAt)) {
+          resolutionHoursTotal +=
+              updatedAt.difference(createdAt).inMinutes / 60;
+          resolvedWithTimes++;
+        }
+      }
+
+      if (status == 'approved' && data['assignedTo'] == null) {
+        unassignedApproved++;
+      }
+
+      if ((priority == 'critical' || priority == 'high') &&
+          _openStatuses.contains(status)) {
+        openCriticalHigh++;
+      }
+    }
+
+    final topTypes = thisWeekByType.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return {
+      'totalIssues': snap.docs.length,
+      'countsByStatus': byStatus,
+      'countsByIssueType': byType,
+      'issuesLast7Days': last7,
+      'issuesPrevious7Days': prev7,
+      'avgResolutionHours': resolvedWithTimes > 0
+          ? double.parse(
+          (resolutionHoursTotal / resolvedWithTimes).toStringAsFixed(1))
+          : null,
+      'topIssueTypesThisWeek': [
+        for (final e in topTypes.take(3)) {'type': e.key, 'count': e.value},
+      ],
+      'unassignedApprovedIssues': unassignedApproved,
+      'openCriticalOrHighPriorityIssues': openCriticalHigh,
+    };
+  }
+
+  // Rule-based insights computed in Dart, used when the AI fails.
+  List<String> _fallbackInsights(Map<String, dynamic> s, bool ar) {
+    final unassigned = s['unassignedApprovedIssues'] as int;
+    final criticalHigh = s['openCriticalOrHighPriorityIssues'] as int;
+    final last7 = s['issuesLast7Days'] as int;
+    final prev7 = s['issuesPrevious7Days'] as int;
+    final avgHours = s['avgResolutionHours'] as double?;
+    final topTypes = s['topIssueTypesThisWeek'] as List;
+    final pending =
+        (s['countsByStatus'] as Map<String, int>)['pending'] ?? 0;
+
+    final candidates = <String>[
+      if (unassigned > 0)
+        ar
+            ? '$unassigned بلاغات موافق عليها بانتظار التعيين لضابط ميدان'
+            : '$unassigned approved issues are waiting for assignment',
+      if (criticalHigh > 0)
+        ar
+            ? '$criticalHigh بلاغات ذات أولوية حرجة أو عالية ما زالت مفتوحة'
+            : '$criticalHigh critical or high priority issues are still open',
+      ar
+          ? '$last7 بلاغات خلال آخر 7 أيام مقابل $prev7 في الأسبوع السابق'
+          : '$last7 issues in the last 7 days vs $prev7 the week before',
+      if (topTypes.isNotEmpty)
+        ar
+            ? 'الأكثر بلاغاً هذا الأسبوع: ${topTypes.first['type']} (${topTypes.first['count']})'
+            : 'Most reported this week: ${topTypes.first['type']} (${topTypes.first['count']})',
+      if (avgHours != null)
+        ar
+            ? 'متوسط وقت الحل: $avgHours ساعة'
+            : 'Average resolution time: $avgHours hours',
+    ];
+
+    final String action;
+    if (unassigned > 0) {
+      action = ar
+          ? 'الإجراء: عيّن البلاغات الموافق عليها ($unassigned) لضباط الميدان'
+          : 'Action: Assign the $unassigned approved issues to field officers';
+    } else if (criticalHigh > 0) {
+      action = ar
+          ? 'الإجراء: راجع البلاغات الحرجة والعالية المفتوحة ($criticalHigh) أولاً'
+          : 'Action: Review the $criticalHigh open critical/high issues first';
+    } else if (pending > 0) {
+      action = ar
+          ? 'الإجراء: راجع البلاغات المعلقة ($pending)'
+          : 'Action: Review the $pending pending issues';
+    } else {
+      action = ar
+          ? 'الإجراء: لا يوجد إجراء عاجل حالياً'
+          : 'Action: No urgent action needed right now';
+    }
+
+    return [...candidates.take(3), action];
+  }
+
+  bool _isAction(String line) {
+    final t = line.trim();
+    return t.toLowerCase().startsWith('action:') ||
+        t.startsWith('الإجراء:') ||
+        t.startsWith('الإجراء :');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = widget.isArabic;
+    final usingFallback = !_loading && _aiInsights.isEmpty;
+    final insights = _aiInsights.isNotEmpty
+        ? _aiInsights
+        : (_summary != null ? _fallbackInsights(_summary!, ar) : <String>[]);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderColor(context)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.shadowColor(context),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.auto_awesome,
+                    color: AppTheme.primary, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  ar ? 'رؤى الذكاء الاصطناعي' : 'AI Insights',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppTheme.textPrimaryColor(context),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: ar ? 'تحديث' : 'Refresh',
+                icon: const Icon(Icons.refresh),
+                color: AppTheme.textSecondaryColor(context),
+                onPressed: _loading ? null : _generate,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          if (_loading)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    ar ? 'جارٍ تحليل البيانات...' : 'Analysing data...',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.textSecondaryColor(context),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (_loadFailed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                ar
+                    ? 'تعذر تحميل البيانات. حاول التحديث.'
+                    : 'Could not load data. Try refreshing.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.textSecondaryColor(context),
+                ),
+              ),
+            )
+          else ...[
+            for (final line in insights) _insightLine(context, line),
+            if (usingFallback)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  _aiError != null &&
+                          _aiError != AIError.unknown &&
+                          _aiError != AIError.emptyResponse
+                      ? '${AIService.errorMessage(AppLocalizations.of(context)!, _aiError)}'
+                          '${ar ? ' — رؤى مبنية على القواعد' : ' — showing rule-based insights'}'
+                      : ar
+                          ? 'الذكاء الاصطناعي غير متاح — رؤى مبنية على القواعد'
+                          : 'AI unavailable — showing rule-based insights',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontStyle: FontStyle.italic,
+                    color: AppTheme.textSecondaryColor(context),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _insightLine(BuildContext context, String line) {
+    if (_isAction(line)) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 6, bottom: 4),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppTheme.primary
+              .withOpacity(AppTheme.isDark(context) ? 0.25 : 0.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.lightbulb_outline,
+                size: 16, color: AppTheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                line.trim(),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: AppTheme.textPrimaryColor(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: AppTheme.primary,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              line.trim(),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppTheme.textPrimaryColor(context),
+              ),
             ),
           ),
         ],

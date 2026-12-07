@@ -17,6 +17,8 @@ import 'l10n/app_localizations.dart';
 SettingsProvider? globalSettings;
 
 void main() async {
+  // TEMPORARY: confirms the Groq key is loaded. Remove after checking.
+  debugPrint('Groq key length: ${const String.fromEnvironment('GROQ_API_KEY').length}');
   WidgetsBinding widgetsBinding =
       WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);

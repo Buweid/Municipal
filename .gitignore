@@ -43,3 +43,14 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local secrets (copy env.example.json to env.json)
+env.json
+build/
+
+# Signing / local machine config (never commit)
+*.jks
+*.keystore
+key.properties
+local.properties
+.claude/settings.local.json

@@ -670,4 +670,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get foCreated => 'Field Officer created successfully ✅';
+
+  @override
+  String get aiErrorNotConfigured =>
+      'AI key not configured. AI features are unavailable.';
+
+  @override
+  String get aiErrorInvalidKey =>
+      'AI service rejected the API key (invalid key).';
+
+  @override
+  String get aiErrorModelUnavailable =>
+      'The AI model is currently unavailable.';
+
+  @override
+  String get aiErrorRateLimited =>
+      'AI rate limit reached, please try again shortly.';
+
+  @override
+  String get aiErrorNetwork =>
+      'Could not reach the AI service. Check your internet connection.';
+
+  @override
+  String get aiErrorGeneric => 'Sorry, the AI could not process your request.';
 }

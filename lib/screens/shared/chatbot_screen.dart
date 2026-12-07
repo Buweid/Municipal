@@ -71,9 +71,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     {'role': m['role']!, 'content': m['content']!})
         .toList();
 
-    final response = await AIService.chat(messages: apiMessages);
+    final reply = await AIService.chat(messages: apiMessages);
 
     if (mounted) {
+      final response = reply ??
+          AIService.errorMessage(
+              AppLocalizations.of(context)!, AIService.lastError);
       setState(() {
         _messages.add({'role': 'assistant', 'content': response});
         _isTyping = false;

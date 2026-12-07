@@ -1,16 +1,24 @@
-# flutter_application_1
+# Muscat Municipality Reporting System — Group 15
 
-A new Flutter project.
+A mobile app that lets citizens report municipal issues in Muscat (e.g. damaged roads, waste, lighting) with a photo and map location, and lets municipality staff and admins track, assign and resolve them. Includes an AI assistant chatbot.
 
-## Getting Started
+## Tech stack
 
-This project is a starting point for a Flutter application.
+- **Flutter** (Dart) — cross-platform app
+- **Firebase** — Authentication, Cloud Firestore, Cloud Functions
+- **Cloudinary** — image uploads
+- **OpenStreetMap** — maps and issue locations
+- **Groq AI** — chatbot / AI features
 
-A few resources to get you started if this is your first Flutter project:
+## How to run
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. Install Flutter and run `flutter pub get`.
+2. Copy the example env file and add your Groq API key:
+   ```sh
+   cp env.example.json env.json
+   ```
+   Edit `env.json` and replace `your_key_here` with your key. `env.json` is git-ignored — never commit it.
+3. Run the app:
+   ```sh
+   flutter run --dart-define-from-file=env.json
+   ```

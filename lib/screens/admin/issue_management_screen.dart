@@ -20,6 +20,73 @@ class IssueManagementScreen extends StatefulWidget {
 class _IssueManagementScreenState
     extends State<IssueManagementScreen> {
   String _selectedFilter = 'all';
+  String _selectedPriority = 'all';
+
+  // ── PRIORITY ─────────────────────────────────────────────────────
+  static const List<String> _priorityOrder = [
+    'critical',
+    'high',
+    'medium',
+    'low',
+  ];
+
+  // Old issues have no priority field → treat as medium.
+  String _priorityOf(Map<String, dynamic> data) {
+    final p = data['priority'];
+    return _priorityOrder.contains(p) ? p as String : 'medium';
+  }
+
+  Map<String, Map<String, dynamic>> _priorityConfig(bool isArabic) => {
+        'critical': {
+          'label': isArabic ? 'حرجة' : 'Critical',
+          'color': AppTheme.error,
+        },
+        'high': {
+          'label': isArabic ? 'عالية' : 'High',
+          'color': Colors.orange,
+        },
+        'medium': {
+          'label': isArabic ? 'متوسطة' : 'Medium',
+          'color': AppTheme.info,
+        },
+        'low': {
+          'label': isArabic ? 'منخفضة' : 'Low',
+          'color': Colors.grey,
+        },
+      };
+
+  Widget _priorityBadge(String priority, bool isArabic) {
+    final config = _priorityConfig(isArabic)[priority] ??
+        _priorityConfig(isArabic)['medium']!;
+    final color = config['color'] as Color;
+    return Container(
+      padding:
+      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (priority == 'critical')
+            Icon(Icons.warning_amber_rounded, size: 12, color: color)
+          else
+            Icon(Icons.flag_outlined, size: 11, color: color),
+          const SizedBox(width: 4),
+          Text(
+            config['label'] as String,
+            style: TextStyle(
+              fontSize: 10,
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Map<String, Map<String, dynamic>> _statusConfig(
       AppLocalizations l10n) =>
@@ -680,6 +747,7 @@ class _IssueManagementScreenState
   void _showIssueDetail(
       Map<String, dynamic> data, String issueId) {
     final l10n = AppLocalizations.of(context)!;
+    final isArabic = context.read<SettingsProvider>().isArabic;
 
     showModalBottomSheet(
       context: context,
@@ -730,6 +798,74 @@ class _IssueManagementScreenState
                       data['status'] ?? 'pending', l10n),
                 ],
               ),
+              const SizedBox(height: 8),
+
+              // Priority
+              Row(
+                children: [
+                  Text(
+                    isArabic ? 'الأولوية: ' : 'Priority: ',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.textSecondaryColor(context),
+                    ),
+                  ),
+                  _priorityBadge(_priorityOf(data), isArabic),
+                ],
+              ),
+              if ((data['priorityReason'] as String? ?? '')
+                  .trim()
+                  .isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.isDark(context)
+                        ? Colors.white.withOpacity(0.05)
+                        : Colors.black.withOpacity(0.04),
+                    borderRadius:
+                    BorderRadius.circular(AppTheme.radiusMd),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.auto_awesome,
+                          size: 14, color: AppTheme.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isArabic
+                                  ? 'سبب الأولوية (ذكاء اصطناعي)'
+                                  : 'AI priority reason',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondaryColor(
+                                    context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              data['priorityReason'] as String,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: AppTheme.textPrimaryColor(
+                                    context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
 
               _detailRow(Icons.person_outline, l10n.reportedBy,
@@ -1295,6 +1431,7 @@ class _IssueManagementScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isArabic = context.watch<SettingsProvider>().isArabic;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor(context),
@@ -1344,6 +1481,46 @@ class _IssueManagementScreenState
             ),
           ),
 
+          // ── PRIORITY FILTER CHIPS ────────────────────
+          Padding(
+            padding:
+            const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final priority in ['all', ..._priorityOrder])
+                    Builder(builder: (context) {
+                      final chipColor = priority == 'all'
+                          ? AppTheme.primary
+                          : _priorityConfig(isArabic)[priority]![
+                      'color'] as Color;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          avatar: priority == 'critical'
+                              ? Icon(Icons.warning_amber_rounded,
+                              size: 16, color: chipColor)
+                              : null,
+                          label: Text(
+                            priority == 'all'
+                                ? l10n.all
+                                : _priorityConfig(isArabic)[priority]![
+                            'label'] as String,
+                          ),
+                          selected: _selectedPriority == priority,
+                          onSelected: (_) => setState(
+                                  () => _selectedPriority = priority),
+                          selectedColor: chipColor.withOpacity(0.15),
+                          checkmarkColor: chipColor,
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+          ),
+
           // ── ISSUE LIST ────────────────────────────────
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
@@ -1375,6 +1552,27 @@ class _IssueManagementScreenState
                   }).toList();
                 }
 
+                if (_selectedPriority != 'all') {
+                  docs = docs.where((d) =>
+                  _priorityOf(d.data() as Map<String, dynamic>) ==
+                      _selectedPriority).toList();
+                }
+
+                // Critical/high first; stable so newest-first is kept
+                // within each priority level.
+                final indexed = docs.asMap().entries.toList()
+                  ..sort((a, b) {
+                    final byPriority = _priorityOrder
+                        .indexOf(_priorityOf(
+                        a.value.data() as Map<String, dynamic>))
+                        .compareTo(_priorityOrder.indexOf(_priorityOf(
+                        b.value.data() as Map<String, dynamic>)));
+                    return byPriority != 0
+                        ? byPriority
+                        : a.key.compareTo(b.key);
+                  });
+                docs = indexed.map((e) => e.value).toList();
+
                 if (docs.isEmpty) {
                   return Center(
                     child: Column(
@@ -1388,9 +1586,17 @@ class _IssueManagementScreenState
                                 .withOpacity(0.4)),
                         const SizedBox(height: 8),
                         Text(
-                          _selectedFilter == 'all'
+                          _selectedFilter == 'all' &&
+                              _selectedPriority == 'all'
                               ? l10n.noIssuesSubmitted
-                              : '${l10n.noIssuesSubmitted} (${_statusConfig(l10n)[_selectedFilter]!['label']})',
+                              : '${l10n.noIssuesSubmitted} (${[
+                            if (_selectedFilter != 'all')
+                              _statusConfig(l10n)[_selectedFilter]![
+                              'label'],
+                            if (_selectedPriority != 'all')
+                              _priorityConfig(isArabic)[
+                              _selectedPriority]!['label'],
+                          ].join(' · ')})',
                           style: TextStyle(
                             color: AppTheme
                                 .textSecondaryColor(context),
@@ -1507,8 +1713,16 @@ class _IssueManagementScreenState
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  _statusBadge(
-                                      status, l10n),
+                                  Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.end,
+                                    children: [
+                                      _statusBadge(status, l10n),
+                                      const SizedBox(height: 4),
+                                      _priorityBadge(
+                                          _priorityOf(data), isArabic),
+                                    ],
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 10),

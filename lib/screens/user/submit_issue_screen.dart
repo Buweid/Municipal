@@ -35,6 +35,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
   List<String> _titleSuggestions = [];
   bool _isLoadingSuggestions = false;
   bool _isImprovingDescription = false;
+  bool _isAnalyzingPhoto = false;
 
   @override
   void initState() {
@@ -164,6 +165,187 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
     }
   }
 
+  // ── AI PHOTO ANALYSIS ────────────────────────────────────────────
+  Future<void> _analyzePhoto() async {
+    final image = _selectedImage;
+    if (image == null || _isAnalyzingPhoto) return;
+    final isArabic = context.read<SettingsProvider>().isArabic;
+
+    setState(() => _isAnalyzingPhoto = true);
+    final result = await AIService.analyzeIssuePhoto(
+      image: image,
+      issueTypes:
+      _issueTypes.map((t) => t['name'].toString()).toList(),
+      isArabic: isArabic,
+    );
+    if (!mounted) return;
+    setState(() => _isAnalyzingPhoto = false);
+
+    // Photo was removed or replaced while analysing — discard result.
+    if (_selectedImage != image) return;
+
+    if (result == null) {
+      // Specific reason (missing/invalid key, rate limit, ...) when known.
+      final error = AIService.lastError;
+      final specific = error != null &&
+          error != AIError.unknown &&
+          error != AIError.emptyResponse;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(specific
+              ? AIService.errorMessage(AppLocalizations.of(context)!, error)
+              : isArabic
+                  ? 'تعذر تحليل الصورة، يرجى تعبئة النموذج يدوياً'
+                  : "Couldn't analyze the photo, please fill the form manually"),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    _showAISuggestionSheet(result, isArabic);
+  }
+
+  void _showAISuggestionSheet(Map<String, String> result, bool isArabic) {
+    final suggestedType = result['issueType'] ?? '';
+    final typeExists =
+    _issueTypes.any((t) => t['name'] == suggestedType);
+
+    Widget field(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textSecondaryColor(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppTheme.textPrimaryColor(context),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.cardColor(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.borderColor(context),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.auto_awesome,
+                        color: AppTheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      isArabic ? 'اقتراح الذكاء الاصطناعي' : 'AI Suggestion',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: AppTheme.textPrimaryColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isArabic
+                      ? 'راجع الاقتراح قبل تطبيقه'
+                      : 'Review the suggestion before applying it',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryColor(context),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                field(
+                  isArabic ? 'نوع البلاغ' : 'Issue type',
+                  typeExists
+                      ? suggestedType
+                      : (isArabic
+                      ? 'لم يتم التعرف على نوع مطابق — اختره يدوياً'
+                      : 'No matching type — please select it manually'),
+                ),
+                field(isArabic ? 'العنوان' : 'Title', result['title'] ?? ''),
+                field(isArabic ? 'الوصف' : 'Description',
+                    result['description'] ?? ''),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(isArabic ? 'تجاهل' : 'Dismiss'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.check, size: 18),
+                        label: Text(isArabic ? 'تطبيق' : 'Apply'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _applyAISuggestion(result);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Fills the form only — the citizen still reviews and submits manually.
+  void _applyAISuggestion(Map<String, String> result) {
+    final suggestedType = result['issueType'] ?? '';
+    _titleController.text = result['title'] ?? '';
+    _descriptionController.text = result['description'] ?? '';
+    setState(() {
+      _titleSuggestions = [];
+      if (_issueTypes.any((t) => t['name'] == suggestedType)) {
+        _selectedIssueType = suggestedType;
+      }
+    });
+  }
+
   Future<String?> _uploadImage() async {
     if (_selectedImage == null) return null;
     return await CloudinaryService.uploadImage(_selectedImage!);
@@ -237,6 +419,22 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
         imageUrl = await _uploadImage();
       }
 
+      // AI priority scoring — must never block or fail the submission
+      String priority = 'medium';
+      String priorityReason = '';
+      try {
+        final score = await AIService.scoreIssuePriority(
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          issueType: _selectedIssueType!,
+        );
+        priority = score['priority'] ?? 'medium';
+        priorityReason = score['reason'] ?? '';
+      } catch (_) {
+        priority = 'medium';
+        priorityReason = '';
+      }
+
       // Save issue to Firestore
       await FirebaseFirestore.instance
           .collection('issues')
@@ -252,6 +450,8 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
         'latitude': _selectedLocation!.latitude,
         'longitude': _selectedLocation!.longitude,
         'status': 'pending',
+        'priority': priority,
+        'priorityReason': priorityReason,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -543,15 +743,26 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
                       _descriptionController.text.trim().length < 10
                   ? null
                   : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final l10n = AppLocalizations.of(context)!;
                       setState(() => _isImprovingDescription = true);
                       final improved = await AIService.improveDescription(
                         issueType: _selectedIssueType ?? 'General',
                         roughDescription:
                             _descriptionController.text.trim(),
                       );
-                      if (mounted) {
+                      if (!mounted) return;
+                      setState(() => _isImprovingDescription = false);
+                      if (improved != null) {
                         _descriptionController.text = improved;
-                        setState(() => _isImprovingDescription = false);
+                      } else {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(AIService.errorMessage(
+                                l10n, AIService.lastError)),
+                            backgroundColor: Colors.orange,
+                          ),
+                        );
                       }
                     },
             child: Container(
@@ -689,6 +900,58 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
           ),
         ),
       ),
+      // AI photo analysis button
+      if (_selectedImage != null) ...[
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: GestureDetector(
+            onTap: _isAnalyzingPhoto ? null : _analyzePhoto,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withOpacity(0.08),
+                borderRadius:
+                BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(
+                  color: AppTheme.primary.withOpacity(0.2),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _isAnalyzingPhoto
+                      ? const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.primary,
+                    ),
+                  )
+                      : const Icon(
+                    Icons.auto_awesome,
+                    size: 14,
+                    color: AppTheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isArabic
+                        ? 'تحليل بالذكاء الاصطناعي'
+                        : 'Analyze with AI',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
       const SizedBox(height: 20),
 
       // ── LOCATION ─────────────────────────────────

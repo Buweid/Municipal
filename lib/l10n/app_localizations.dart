@@ -1417,6 +1417,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Field Officer created successfully ✅'**
   String get foCreated;
+
+  /// No description provided for @aiErrorNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'AI key not configured. AI features are unavailable.'**
+  String get aiErrorNotConfigured;
+
+  /// No description provided for @aiErrorInvalidKey.
+  ///
+  /// In en, this message translates to:
+  /// **'AI service rejected the API key (invalid key).'**
+  String get aiErrorInvalidKey;
+
+  /// No description provided for @aiErrorModelUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI model is currently unavailable.'**
+  String get aiErrorModelUnavailable;
+
+  /// No description provided for @aiErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'AI rate limit reached, please try again shortly.'**
+  String get aiErrorRateLimited;
+
+  /// No description provided for @aiErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the AI service. Check your internet connection.'**
+  String get aiErrorNetwork;
+
+  /// No description provided for @aiErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorry, the AI could not process your request.'**
+  String get aiErrorGeneric;
 }
 
 class _AppLocalizationsDelegate

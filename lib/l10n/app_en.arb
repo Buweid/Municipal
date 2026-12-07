@@ -240,5 +240,11 @@
   "passwordResetSent": "Password reset email sent — check your inbox",
   "accountCreated": "Account created successfully",
   "loginSuccessful": "Login Successful",
-  "foCreated": "Field Officer created successfully ✅"
+  "foCreated": "Field Officer created successfully ✅",
+  "aiErrorNotConfigured": "AI key not configured. AI features are unavailable.",
+  "aiErrorInvalidKey": "AI service rejected the API key (invalid key).",
+  "aiErrorModelUnavailable": "The AI model is currently unavailable.",
+  "aiErrorRateLimited": "AI rate limit reached, please try again shortly.",
+  "aiErrorNetwork": "Could not reach the AI service. Check your internet connection.",
+  "aiErrorGeneric": "Sorry, the AI could not process your request."
 }

@@ -13,6 +13,7 @@ import 'location_picker_screen.dart';
 import '../services/audit_service.dart';
 import '../services/ai_service.dart';
 import '../services/cloudinary_service.dart';
+import '../services/notification_service.dart';
 
 class SubmitIssueScreen extends StatefulWidget {
   const SubmitIssueScreen({super.key});
@@ -462,6 +463,11 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      await NotificationService.notifyAdminsOfNewIssue(
+        issueId: issueId,
+        issueTitle: _titleController.text.trim(),
+      );
 
       await AuditService.log(
         action: 'ISSUE_SUBMITTED',

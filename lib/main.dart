@@ -12,6 +12,7 @@ import 'screens/constants/app_theme.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/role_router.dart';
 import 'l10n/app_localizations.dart';
+import 'widgets/notification_popup_listener.dart';
 
 // ── GLOBAL SETTINGS ───────────────────────────────────────────────────
 SettingsProvider? globalSettings;
@@ -54,6 +55,9 @@ class RestartWidget extends StatefulWidget {
 
 class _RestartWidgetState extends State<RestartWidget> {
   Key _key = UniqueKey();
+  // Replaced on every restart so the new app gets a fresh Navigator
+  // (reusing a GlobalKey would carry the old Navigator state over).
+  GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _seenWelcome = false;
 
   @override
@@ -77,7 +81,10 @@ class _RestartWidgetState extends State<RestartWidget> {
     final prefs = await SharedPreferences.getInstance();
     _seenWelcome = prefs.getBool('seen_welcome') ?? false;
     if (mounted) {
-      setState(() => _key = UniqueKey());
+      setState(() {
+        _key = UniqueKey();
+        _navigatorKey = GlobalKey<NavigatorState>();
+      });
     }
   }
 
@@ -87,7 +94,10 @@ class _RestartWidgetState extends State<RestartWidget> {
       key: _key,
       child: ChangeNotifierProvider.value(
         value: globalSettings!,
-        child: MunicipalApp(seenWelcome: _seenWelcome),
+        child: MunicipalApp(
+          seenWelcome: _seenWelcome,
+          navigatorKey: _navigatorKey,
+        ),
       ),
     );
   }
@@ -96,7 +106,12 @@ class _RestartWidgetState extends State<RestartWidget> {
 // ── APP ───────────────────────────────────────────────────────────────
 class MunicipalApp extends StatelessWidget {
   final bool seenWelcome;
-  const MunicipalApp({super.key, required this.seenWelcome});
+  final GlobalKey<NavigatorState> navigatorKey;
+  const MunicipalApp({
+    super.key,
+    required this.seenWelcome,
+    required this.navigatorKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +120,11 @@ class MunicipalApp extends StatelessWidget {
     return MaterialApp(
       title: 'Muscat Municipality',
       debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      builder: (context, child) => NotificationPopupListener(
+        navigatorKey: navigatorKey,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: settings.themeMode,

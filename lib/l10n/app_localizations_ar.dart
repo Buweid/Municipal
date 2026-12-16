@@ -692,4 +692,44 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get aiErrorGeneric => 'عذراً، تعذر على الذكاء الاصطناعي معالجة طلبك.';
+
+  @override
+  String get ok => 'حسناً';
+
+  @override
+  String get notifChannelName => 'إشعارات البلدية';
+
+  @override
+  String get notifChannelDescription =>
+      'تحديثات البلاغات والمهام ورسائل البلدية';
+
+  @override
+  String get notifBroadcastLabel => 'رسالة من البلدية';
+
+  @override
+  String get notifTapToView => 'اضغط للعرض';
+
+  @override
+  String get notifPopupIssueApproved => 'تمت الموافقة على البلاغ';
+
+  @override
+  String get notifPopupIssueRejected => 'تم رفض البلاغ';
+
+  @override
+  String get notifPopupIssueInProgress => 'العمل جارٍ';
+
+  @override
+  String get notifPopupIssueResolved => 'تم حل البلاغ';
+
+  @override
+  String get notifPopupTaskAssigned => 'تم إسناد مهمة جديدة';
+
+  @override
+  String get notifPopupTaskAccepted => 'تم قبول المهمة';
+
+  @override
+  String get notifPopupNewIssue => 'تم الإبلاغ عن مشكلة جديدة';
+
+  @override
+  String get notifPopupGeneric => 'إشعار جديد';
 }

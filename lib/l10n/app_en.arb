@@ -246,5 +246,18 @@
   "aiErrorModelUnavailable": "The AI model is currently unavailable.",
   "aiErrorRateLimited": "AI rate limit reached, please try again shortly.",
   "aiErrorNetwork": "Could not reach the AI service. Check your internet connection.",
-  "aiErrorGeneric": "Sorry, the AI could not process your request."
+  "aiErrorGeneric": "Sorry, the AI could not process your request.",
+  "ok": "OK",
+  "notifChannelName": "Municipality notifications",
+  "notifChannelDescription": "Issue updates, tasks and messages from the municipality",
+  "notifBroadcastLabel": "Message from the municipality",
+  "notifTapToView": "Tap to view",
+  "notifPopupIssueApproved": "Issue approved",
+  "notifPopupIssueRejected": "Issue rejected",
+  "notifPopupIssueInProgress": "Work in progress",
+  "notifPopupIssueResolved": "Issue resolved",
+  "notifPopupTaskAssigned": "New task assigned",
+  "notifPopupTaskAccepted": "Task accepted",
+  "notifPopupNewIssue": "New issue reported",
+  "notifPopupGeneric": "New notification"
 }

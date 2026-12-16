@@ -84,6 +84,7 @@ class _BroadcastScreenState extends State<BroadcastScreen>
           'body': _bodyController.text.trim(),
           'type': 'broadcast',
           'isRead': false,
+          'senderUid': adminUid,
           'createdAt': now,
         });
       }

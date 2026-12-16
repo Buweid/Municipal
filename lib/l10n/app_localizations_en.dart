@@ -693,4 +693,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiErrorGeneric => 'Sorry, the AI could not process your request.';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get notifChannelName => 'Municipality notifications';
+
+  @override
+  String get notifChannelDescription =>
+      'Issue updates, tasks and messages from the municipality';
+
+  @override
+  String get notifBroadcastLabel => 'Message from the municipality';
+
+  @override
+  String get notifTapToView => 'Tap to view';
+
+  @override
+  String get notifPopupIssueApproved => 'Issue approved';
+
+  @override
+  String get notifPopupIssueRejected => 'Issue rejected';
+
+  @override
+  String get notifPopupIssueInProgress => 'Work in progress';
+
+  @override
+  String get notifPopupIssueResolved => 'Issue resolved';
+
+  @override
+  String get notifPopupTaskAssigned => 'New task assigned';
+
+  @override
+  String get notifPopupTaskAccepted => 'Task accepted';
+
+  @override
+  String get notifPopupNewIssue => 'New issue reported';
+
+  @override
+  String get notifPopupGeneric => 'New notification';
 }

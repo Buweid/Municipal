@@ -246,5 +246,18 @@
   "aiErrorModelUnavailable": "نموذج الذكاء الاصطناعي غير متاح حالياً.",
   "aiErrorRateLimited": "تم بلوغ حد الطلبات، يرجى المحاولة بعد قليل.",
   "aiErrorNetwork": "تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من اتصالك بالإنترنت.",
-  "aiErrorGeneric": "عذراً، تعذر على الذكاء الاصطناعي معالجة طلبك."
+  "aiErrorGeneric": "عذراً، تعذر على الذكاء الاصطناعي معالجة طلبك.",
+  "ok": "حسناً",
+  "notifChannelName": "إشعارات البلدية",
+  "notifChannelDescription": "تحديثات البلاغات والمهام ورسائل البلدية",
+  "notifBroadcastLabel": "رسالة من البلدية",
+  "notifTapToView": "اضغط للعرض",
+  "notifPopupIssueApproved": "تمت الموافقة على البلاغ",
+  "notifPopupIssueRejected": "تم رفض البلاغ",
+  "notifPopupIssueInProgress": "العمل جارٍ",
+  "notifPopupIssueResolved": "تم حل البلاغ",
+  "notifPopupTaskAssigned": "تم إسناد مهمة جديدة",
+  "notifPopupTaskAccepted": "تم قبول المهمة",
+  "notifPopupNewIssue": "تم الإبلاغ عن مشكلة جديدة",
+  "notifPopupGeneric": "إشعار جديد"
 }

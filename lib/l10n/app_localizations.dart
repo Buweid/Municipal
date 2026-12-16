@@ -1453,6 +1453,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sorry, the AI could not process your request.'**
   String get aiErrorGeneric;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @notifChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Municipality notifications'**
+  String get notifChannelName;
+
+  /// No description provided for @notifChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue updates, tasks and messages from the municipality'**
+  String get notifChannelDescription;
+
+  /// No description provided for @notifBroadcastLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message from the municipality'**
+  String get notifBroadcastLabel;
+
+  /// No description provided for @notifTapToView.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view'**
+  String get notifTapToView;
+
+  /// No description provided for @notifPopupIssueApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue approved'**
+  String get notifPopupIssueApproved;
+
+  /// No description provided for @notifPopupIssueRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue rejected'**
+  String get notifPopupIssueRejected;
+
+  /// No description provided for @notifPopupIssueInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in progress'**
+  String get notifPopupIssueInProgress;
+
+  /// No description provided for @notifPopupIssueResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue resolved'**
+  String get notifPopupIssueResolved;
+
+  /// No description provided for @notifPopupTaskAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'New task assigned'**
+  String get notifPopupTaskAssigned;
+
+  /// No description provided for @notifPopupTaskAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Task accepted'**
+  String get notifPopupTaskAccepted;
+
+  /// No description provided for @notifPopupNewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'New issue reported'**
+  String get notifPopupNewIssue;
+
+  /// No description provided for @notifPopupGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'New notification'**
+  String get notifPopupGeneric;
 }
 
 class _AppLocalizationsDelegate

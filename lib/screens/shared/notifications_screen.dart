@@ -22,6 +22,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'task_assigned': Icons.assignment,
     'task_accepted': Icons.assignment_turned_in,
     'broadcast': Icons.campaign_outlined,
+    'new_issue': Icons.report_outlined,
   };
 
   static const Map<String, Color> _typeColors = {
@@ -32,6 +33,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'task_assigned': Colors.orange,
     'task_accepted': Colors.blue,
     'broadcast': Color(0xFF2E7D32),
+    'new_issue': Colors.orange,
   };
 
   Future<void> _markAllRead(String uid) async {

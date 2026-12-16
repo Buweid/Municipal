@@ -52,10 +52,17 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
   }
 
   Future<void> _loadIssueTypes() async {
-    final snap = await FirebaseFirestore.instance
-        .collection('issue_types')
-        .orderBy('createdAt')
-        .get();
+    final QuerySnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await FirebaseFirestore.instance
+          .collection('issue_types')
+          .orderBy('createdAt')
+          .get();
+    } on FirebaseException catch (e) {
+      // e.g. permission-denied if the user signed out mid-load.
+      debugPrint('Failed to load issue types: ${e.code}');
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _issueTypes = snap.docs
@@ -1044,6 +1051,7 @@ class _SubmitIssueScreenState extends State<SubmitIssueScreen> {
         width: double.infinity,
         height: 50,
         child: ElevatedButton.icon(
+          key: const ValueKey('submitIssue_submitButton'),
           icon: _isSubmitting
               ? const SizedBox(
             width: 20,

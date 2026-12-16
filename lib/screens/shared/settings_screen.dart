@@ -38,6 +38,7 @@ class SettingsScreen extends StatelessWidget {
                 title: l10n.darkMode,
                 subtitle: l10n.switchTheme,
                 trailing: Switch.adaptive(
+                  key: const ValueKey('settings_darkModeSwitch'),
                   value: isDark,
                   activeColor: AppTheme.primary,
                   onChanged: (_) => settings.toggleDarkMode(),
@@ -54,6 +55,7 @@ class SettingsScreen extends StatelessWidget {
           _SettingsCard(
             children: [
               _LanguageTile(
+                key: const ValueKey('settings_language_en'),
                 flag: '🇬🇧',
                 language: 'English',
                 isSelected: settings.language == 'en',
@@ -74,6 +76,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 1, indent: 56),
               _LanguageTile(
+                key: const ValueKey('settings_language_ar'),
                 flag: '🇴🇲',
                 language: 'العربية',
                 isSelected: settings.language == 'ar',
@@ -283,6 +286,7 @@ class _LanguageTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _LanguageTile({
+    super.key,
     required this.flag,
     required this.language,
     required this.isSelected,

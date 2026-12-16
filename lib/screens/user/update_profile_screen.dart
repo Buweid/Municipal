@@ -365,6 +365,7 @@ class _UpdateProfileScreenState
         title: Text(l10n.updateProfile),
         actions: [
           IconButton(
+            key: const ValueKey('profile_settingsButton'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.push(
               context,

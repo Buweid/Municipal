@@ -36,15 +36,23 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    final doc = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
+    final DocumentSnapshot<Map<String, dynamic>> doc;
+    final QuerySnapshot<Map<String, dynamic>> issuesSnap;
+    try {
+      doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
 
-    final issuesSnap = await FirebaseFirestore.instance
-        .collection('issues')
-        .where('uid', isEqualTo: user.uid)
-        .get();
+      issuesSnap = await FirebaseFirestore.instance
+          .collection('issues')
+          .where('uid', isEqualTo: user.uid)
+          .get();
+    } on FirebaseException catch (e) {
+      // e.g. permission-denied if the user signed out mid-load.
+      debugPrint('Failed to load user data: ${e.code}');
+      return;
+    }
 
     int pending = 0, inProgress = 0, resolved = 0;
     for (final d in issuesSnap.docs) {
@@ -103,6 +111,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> {
           ),
         ),
         child: BottomNavigationBar(
+          key: const ValueKey('citizen_bottomNav'),
           // ← clamp to 0-2 so it never goes out of range
           currentIndex: _currentIndex.clamp(0, 2),
           onTap: (i) {

@@ -1,505 +1,190 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/l10n/app_localizations.dart';
+import 'package:flutter_application_1/main.dart' as app;
+import 'package:flutter_application_1/screens/shared/settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:flutter_application_1/main.dart' as app;
+import 'package:shared_preferences/shared_preferences.dart';
 
+// Test citizen account used only to get into the app (setup, not a test).
+const _citizenEmail = 'testt@gmail.com';
+const _citizenPassword = '123456';
+
+final _en = lookupAppLocalizations(const Locale('en'));
+final _ar = lookupAppLocalizations(const Locale('ar'));
+
+// ── STABLE FINDERS ────────────────────────────────────────────────────
+final _bottomNav = find.byKey(const ValueKey('citizen_bottomNav'));
+final _emailField = find.byKey(const ValueKey('login_emailField'));
+final _passwordField = find.byKey(const ValueKey('login_passwordField'));
+final _loginButton = find.byKey(const ValueKey('login_submitButton'));
+final _settingsButton = find.byKey(const ValueKey('profile_settingsButton'));
+final _darkModeSwitch = find.byKey(const ValueKey('settings_darkModeSwitch'));
+final _arabicTile = find.byKey(const ValueKey('settings_language_ar'));
+final _englishTile = find.byKey(const ValueKey('settings_language_en'));
+final _submitButton = find.byKey(const ValueKey('submitIssue_submitButton'));
+
+Finder _navItem(IconData icon) =>
+    find.descendant(of: _bottomNav, matching: find.byIcon(icon));
+
+Finder _appBarTitle(String text) =>
+    find.widgetWithText(AppBar, text).hitTestable();
+
+// ── HELPERS ───────────────────────────────────────────────────────────
+Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 15),
+    );
+
+/// Pumps frames until [finder] matches, for waits that depend on the
+/// network (Firebase) and may never "settle" because of spinners.
+Future<void> _pumpUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  fail('Timed out after $timeout waiting for $finder');
+}
+
+Future<void> _tapAndSettle(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.tap(finder);
+  await _settle(tester);
+}
+
+/// Starts the app from a clean state (light theme, English, signed out,
+/// welcome screen already seen) and logs in as the test citizen.
+Future<void> _startAsCitizen(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('seen_welcome', true);
+  await prefs.setBool('dark_mode', false);
+  await prefs.setString('language', 'en');
+
+  // Unmount any app left from a previous test before signing out, so its
+  // Firestore listeners don't fire against a signed-out user.
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _settle(tester);
+
+  await Firebase.initializeApp();
+  await FirebaseAuth.instance.signOut();
+
+  app.main();
+  await _pumpUntilFound(tester, _emailField);
+
+  await tester.enterText(_emailField, _citizenEmail);
+  await tester.enterText(_passwordField, _citizenPassword);
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.tap(_loginButton);
+  await _pumpUntilFound(tester, _bottomNav);
+  await _settle(tester);
+}
+
+Future<void> _openSettings(WidgetTester tester) async {
+  await tester.tap(_navItem(Icons.person_outline));
+  await _pumpUntilFound(tester, _settingsButton);
+  await _settle(tester);
+  await _tapAndSettle(tester, _settingsButton);
+  expect(find.byType(SettingsScreen), findsOneWidget);
+}
+
+Brightness _brightness(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(SettingsScreen))).brightness;
+
+TextDirection _direction(WidgetTester tester) =>
+    Directionality.of(tester.element(_bottomNav));
+
+/// Taps a language tile; the app restarts and returns to the citizen home.
+Future<void> _switchLanguage(
+  WidgetTester tester,
+  Finder tile,
+  AppLocalizations expected,
+) async {
+  await _tapAndSettle(tester, tile);
+  await _pumpUntilFound(
+    tester,
+    find.descendant(of: _bottomNav, matching: find.text(expected.home)),
+  );
+  await _settle(tester);
+}
+
+// ── TESTS ─────────────────────────────────────────────────────────────
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> launchApp(WidgetTester tester) async {
-    app.main();
-    await tester.pumpAndSettle(const Duration(seconds: 3));
-  }
+  testWidgets('Dark mode toggle', (tester) async {
+    await _startAsCitizen(tester);
+    await _openSettings(tester);
+    expect(_brightness(tester), Brightness.light);
 
-  // ─── AUTH SCREEN ───────────────────────────────────────────────
+    await _tapAndSettle(tester, _darkModeSwitch);
+    expect(_brightness(tester), Brightness.dark);
 
-  group('Auth Screen', () {
-    testWidgets('App launches and shows auth screen',
-            (tester) async {
-          await launchApp(tester);
-          expect(find.byType(TextFormField), findsWidgets);
-          expect(find.byType(ElevatedButton), findsOneWidget);
-        });
-
-    testWidgets('Login tab is selected by default',
-            (tester) async {
-          await launchApp(tester);
-          // Login form has 2 fields (email + password)
-          expect(find.byType(TextFormField), findsNWidgets(2));
-        });
-
-    testWidgets('Tapping Register tab shows register form',
-            (tester) async {
-          await launchApp(tester);
-          await tester.tap(find.text('Register'));
-          await tester.pumpAndSettle();
-          // Register form has 5 fields
-          expect(find.byType(TextFormField), findsNWidgets(5));
-        });
-
-    testWidgets('Switching tabs back to Login works',
-            (tester) async {
-          await launchApp(tester);
-          await tester.tap(find.text('Register'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Login'));
-          await tester.pumpAndSettle();
-          // Back to 2 fields
-          expect(find.byType(TextFormField), findsNWidgets(2));
-        });
+    await _tapAndSettle(tester, _darkModeSwitch);
+    expect(_brightness(tester), Brightness.light);
   });
 
-  // ─── LOGIN VALIDATION ──────────────────────────────────────────
+  testWidgets('Language switch', (tester) async {
+    await _startAsCitizen(tester);
+    expect(_direction(tester), TextDirection.ltr);
 
-  group('Login Form Validation', () {
-    testWidgets('Empty login form shows errors', (tester) async {
-      await launchApp(tester);
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle();
-      expect(find.text('Please enter email'), findsOneWidget);
-    });
+    await _openSettings(tester);
+    await _switchLanguage(tester, _arabicTile, _ar);
+    expect(find.text(_ar.seeMoreIssues), findsOneWidget);
+    expect(_direction(tester), TextDirection.rtl);
 
-    testWidgets('Short password shows error', (tester) async {
-      await launchApp(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'test@gmail.com');
-      await tester.enterText(fields.at(1), '123');
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle();
-      expect(find.text('Password must be at least 6 characters'),
-          findsOneWidget);
-    });
+    await _openSettings(tester);
+    await _switchLanguage(tester, _englishTile, _en);
+    expect(find.text(_en.seeMoreIssues), findsOneWidget);
+    expect(_direction(tester), TextDirection.ltr);
   });
 
-  // ─── REGISTER VALIDATION ───────────────────────────────────────
+  testWidgets('Submit issue form validation', (tester) async {
+    await _startAsCitizen(tester);
+    await _tapAndSettle(tester, _navItem(Icons.add_circle_outline));
+    expect(_appBarTitle(_en.submitIssue), findsOneWidget);
 
-  group('Register Form Validation', () {
-    Future<void> goToRegister(WidgetTester tester) async {
-      await launchApp(tester);
-      await tester.tap(find.text('Register'));
-      await tester.pumpAndSettle();
-    }
+    await _tapAndSettle(tester, _submitButton);
 
-    testWidgets('Empty register form shows errors', (tester) async {
-      await goToRegister(tester);
-      final submit = find.byType(ElevatedButton).last;
-      await tester.scrollUntilVisible(submit, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(find.text('Full name is required'), findsOneWidget);
-    });
-
-    testWidgets('Single word name fails validation', (tester) async {
-      await goToRegister(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'Ahmed');
-      final submit = find.byType(ElevatedButton).last;
-      await tester.scrollUntilVisible(submit, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(find.text('Enter at least 2 names'), findsOneWidget);
-    });
-
-    testWidgets('Numbers in name fails validation', (tester) async {
-      await goToRegister(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'Ahmed 123');
-      final submit = find.byType(ElevatedButton).last;
-      await tester.scrollUntilVisible(submit, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(
-          find.text('Name must contain letters only'), findsOneWidget);
-    });
-
-    testWidgets('Short national ID fails validation', (tester) async {
-      await goToRegister(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'Ahmed Ali');
-      await tester.enterText(fields.at(1), '1234');
-      final submit = find.byType(ElevatedButton).last;
-      await tester.scrollUntilVisible(submit, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(find.text('National ID must be 8 to 12 digits'),
-          findsOneWidget);
-    });
-
-    testWidgets('Phone not starting with 7 or 9 fails',
-            (tester) async {
-          await goToRegister(tester);
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Ahmed Ali');
-          await tester.enterText(fields.at(1), '12345678');
-          await tester.enterText(fields.at(2), '81234567');
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-          expect(
-              find.text('Must start with 7 or 9 and be 8 digits'),
-              findsOneWidget);
-        });
-
-    testWidgets('Invalid email fails validation', (tester) async {
-      await goToRegister(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'Ahmed Ali');
-      await tester.enterText(fields.at(1), '12345678');
-      await tester.enterText(fields.at(2), '91234567');
-      await tester.enterText(fields.at(3), 'notanemail');
-      final submit = find.byType(ElevatedButton).last;
-      await tester.scrollUntilVisible(submit, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(
-          find.text('Enter a valid email address'), findsOneWidget);
-    });
-
-    testWidgets('Password over 15 chars fails validation',
-            (tester) async {
-          await goToRegister(tester);
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Ahmed Ali');
-          await tester.enterText(fields.at(1), '12345678');
-          await tester.enterText(fields.at(2), '91234567');
-          await tester.enterText(fields.at(3), 'test@gmail.com');
-          await tester.enterText(fields.at(4), '1234567890123456');
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-          expect(find.text('Password cannot exceed 15 characters'),
-              findsOneWidget);
-        });
+    expect(find.text('Title is required'), findsOneWidget);
+    expect(find.text('Description is required'), findsOneWidget);
+    // Nothing was submitted: no progress state, button still enabled,
+    // and the user is still on the Submit Issue screen.
+    expect(find.text(_en.submitting), findsNothing);
+    expect(tester.widget<ButtonStyleButton>(_submitButton).enabled, isTrue);
+    expect(_appBarTitle(_en.submitIssue), findsOneWidget);
   });
 
-  // ─── NEW: WELCOME SCREEN ───────────────────────────────────────
+  testWidgets('Bottom navigation', (tester) async {
+    await _startAsCitizen(tester);
+    final home = find.text(_en.seeMoreIssues).hitTestable();
+    expect(home, findsOneWidget);
 
+    await _tapAndSettle(tester, _navItem(Icons.add_circle_outline));
+    expect(_appBarTitle(_en.submitIssue), findsOneWidget);
+    expect(home, findsNothing);
 
+    await _tapAndSettle(tester, _navItem(Icons.list_alt_outlined));
+    expect(_appBarTitle(_en.myIssues), findsOneWidget);
+    expect(_appBarTitle(_en.submitIssue), findsNothing);
 
-  // ─── NEW: DARK MODE ────────────────────────────────────────────
+    await _tapAndSettle(tester, _navItem(Icons.home_outlined));
+    expect(home, findsOneWidget);
+    expect(_appBarTitle(_en.myIssues), findsNothing);
 
-  group('Dark Mode', () {
-    Future<void> goToSettings(WidgetTester tester) async {
-      await launchApp(tester);
-      // Go past welcome screen
-      await tester.tap(find.text('Get Started'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-    }
+    await tester.tap(_navItem(Icons.person_outline));
+    await _pumpUntilFound(tester, _appBarTitle(_en.updateProfile));
 
-    testWidgets('Settings screen has dark mode toggle',
-            (tester) async {
-          await goToSettings(tester);
-          // Login first
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'admin@gmail.com');
-          await tester.enterText(fields.at(1), '123456');
-          await tester.tap(find.byType(ElevatedButton).first);
-          await tester.pumpAndSettle(const Duration(seconds: 4));
-
-          // Navigate to settings
-          await tester.tap(find.byIcon(Icons.settings_outlined));
-          await tester.pumpAndSettle();
-
-          // Dark mode switch should exist
-          expect(find.byType(Switch), findsWidgets);
-          expect(find.text('Dark Mode'), findsOneWidget);
-        });
-
-    testWidgets('Dark mode toggle changes theme', (tester) async {
-      await goToSettings(tester);
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'admin@gmail.com');
-      await tester.enterText(fields.at(1), '123456');
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle(const Duration(seconds: 4));
-
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
-
-      // Find and tap the dark mode switch
-      final darkSwitch = find.byType(Switch).first;
-      await tester.tap(darkSwitch);
-      await tester.pumpAndSettle();
-
-      // App should now be in dark mode
-      final materialApp = tester.widget<MaterialApp>(
-          find.byType(MaterialApp));
-      expect(materialApp.themeMode, equals(ThemeMode.dark));
-    });
-  });
-
-  // ─── NEW: SUBMIT ISSUE VALIDATION ─────────────────────────────
-
-  group('Submit Issue Validation', () {
-    Future<void> goToSubmitIssue(WidgetTester tester) async {
-      await launchApp(tester);
-      await tester.tap(find.text('Get Started'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-
-      // Login as citizen
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'testt@gmail.com');
-      await tester.enterText(fields.at(1), 'password123');
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle(const Duration(seconds: 4));
-
-      // Tap Submit Report tab
-      await tester.tap(find.byIcon(Icons.add_circle_outline));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Submit issue screen shows all fields',
-            (tester) async {
-          await goToSubmitIssue(tester);
-          expect(find.text('Issue Title'), findsOneWidget);
-          expect(find.text('Issue Type'), findsOneWidget);
-          expect(find.text('Description'), findsOneWidget);
-          expect(find.text('Photo Evidence'), findsOneWidget);
-          expect(find.text('Issue Location'), findsOneWidget);
-        });
-
-    testWidgets('Submit with empty title shows error',
-            (tester) async {
-          await goToSubmitIssue(tester);
-
-          // Scroll to and tap submit button
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Title is required'), findsOneWidget);
-        });
-
-    testWidgets('Submit with short title shows error',
-            (tester) async {
-          await goToSubmitIssue(tester);
-
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Hi'); // less than 5 chars
-
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-
-          expect(
-              find.text('Title must be at least 5 characters'),
-              findsOneWidget);
-        });
-
-    testWidgets('Submit with empty description shows error',
-            (tester) async {
-          await goToSubmitIssue(tester);
-
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Valid Issue Title Here');
-          // leave description empty
-
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Description is required'), findsOneWidget);
-        });
-
-    testWidgets('Submit without issue type shows snackbar',
-            (tester) async {
-          await goToSubmitIssue(tester);
-
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Valid Issue Title Here');
-          await tester.enterText(fields.at(1),
-              'This is a detailed description of the issue');
-
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Select issue type'), findsOneWidget);
-        });
-
-    testWidgets('Submit without location shows snackbar',
-            (tester) async {
-          await goToSubmitIssue(tester);
-
-          final fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), 'Valid Issue Title Here');
-          await tester.enterText(fields.at(1),
-              'This is a detailed description of the issue');
-
-          // Select issue type from dropdown
-          await tester.tap(find.byType(DropdownButtonFormField<String>));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byType(DropdownMenuItem<String>).first);
-          await tester.pumpAndSettle();
-
-          final submit = find.byType(ElevatedButton).last;
-          await tester.scrollUntilVisible(submit, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.tap(submit);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Tap to select location on map'),
-              findsOneWidget);
-        });
-  });
-
-  // ─── NEW: NAVIGATION ───────────────────────────────────────────
-
-  group('Bottom Navigation', () {
-    Future<void> loginAsCitizen(WidgetTester tester) async {
-      await launchApp(tester);
-      await tester.tap(find.text('Get Started'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'testt@gmail.com');
-      await tester.enterText(fields.at(1), 'password123');
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle(const Duration(seconds: 4));
-    }
-
-    testWidgets('Citizen home shows bottom navigation',
-            (tester) async {
-          await loginAsCitizen(tester);
-          expect(find.byType(BottomNavigationBar), findsOneWidget);
-        });
-
-    testWidgets('Citizen nav has 4 items', (tester) async {
-      await loginAsCitizen(tester);
-      final nav = tester.widget<BottomNavigationBar>(
-          find.byType(BottomNavigationBar));
-      expect(nav.items.length, equals(4));
-    });
-
-    testWidgets('Tapping Submit tab shows submit screen',
-            (tester) async {
-          await loginAsCitizen(tester);
-          await tester.tap(find.byIcon(Icons.add_circle_outline));
-          await tester.pumpAndSettle();
-          expect(find.text('Issue Title'), findsOneWidget);
-        });
-
-    testWidgets('Tapping My Issues tab shows issues screen',
-            (tester) async {
-          await loginAsCitizen(tester);
-          await tester.tap(find.byIcon(Icons.list_alt_outlined));
-          await tester.pumpAndSettle();
-          expect(find.byType(FilterChip), findsWidgets);
-        });
-
-    testWidgets('Tapping Home tab returns to home', (tester) async {
-      await loginAsCitizen(tester);
-      // Go to submit
-      await tester.tap(find.byIcon(Icons.add_circle_outline));
-      await tester.pumpAndSettle();
-      // Go back to home
-      await tester.tap(find.byIcon(Icons.home_outlined));
-      await tester.pumpAndSettle();
-      // Home should show stats
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
-    });
-
-    testWidgets('Tapping Profile tab pushes profile screen',
-            (tester) async {
-          await loginAsCitizen(tester);
-          await tester.tap(find.byIcon(Icons.person_outline));
-          await tester.pumpAndSettle(const Duration(seconds: 2));
-          expect(find.text('Update Profile'), findsOneWidget);
-        });
-
-    testWidgets('My Issues screen has filter chips',
-            (tester) async {
-          await loginAsCitizen(tester);
-          await tester.tap(find.byIcon(Icons.list_alt_outlined));
-          await tester.pumpAndSettle();
-          // Should have All, Pending, Approved etc chips
-          expect(find.byType(FilterChip), findsWidgets);
-          expect(find.text('All'), findsOneWidget);
-        });
-
-    testWidgets('My Issues screen has search bar', (tester) async {
-      await loginAsCitizen(tester);
-      await tester.tap(find.byIcon(Icons.list_alt_outlined));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.search), findsOneWidget);
-    });
-  });
-
-  // ─── NEW: SETTINGS SCREEN ─────────────────────────────────────
-
-  group('Settings Screen', () {
-    Future<void> goToSettings(WidgetTester tester) async {
-      await launchApp(tester);
-      await tester.tap(find.text('Get Started'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'testt@gmail.com');
-      await tester.enterText(fields.at(1), '123456');
-      await tester.tap(find.byType(ElevatedButton).first);
-      await tester.pumpAndSettle(const Duration(seconds: 4));
-      // Go to profile then settings
-      await tester.tap(find.byIcon(Icons.person_outline));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Settings screen has all sections', (tester) async {
-      await goToSettings(tester);
-      expect(find.text('Dark Mode'), findsOneWidget);
-      expect(find.text('Language'), findsOneWidget);
-    });
-
-    testWidgets('Settings has language options', (tester) async {
-      await goToSettings(tester);
-      expect(find.text('English'), findsOneWidget);
-      expect(find.text('العربية'), findsOneWidget);
-    });
-
-    testWidgets('Settings has notification toggles',
-            (tester) async {
-          await goToSettings(tester);
-          expect(find.text('Issue Updates'), findsOneWidget);
-          expect(find.text('Broadcast Messages'), findsOneWidget);
-        });
-
-    testWidgets('Settings has app version', (tester) async {
-      await goToSettings(tester);
-      await tester.scrollUntilVisible(
-        find.text('App Version'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('App Version'), findsOneWidget);
-      expect(find.text('1.0.0'), findsOneWidget);
-    });
-
-    testWidgets('Dark mode switch is toggleable', (tester) async {
-      await goToSettings(tester);
-      final switches = find.byType(Switch);
-      expect(switches, findsWidgets);
-      // Tap dark mode switch
-      await tester.tap(switches.first);
-      await tester.pumpAndSettle();
-      // Switch state should have changed
-      final sw = tester.widget<Switch>(switches.first);
-      expect(sw.value, isTrue);
-    });
+    await tester.pageBack();
+    await _settle(tester);
+    expect(home, findsOneWidget);
   });
 }

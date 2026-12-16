@@ -145,6 +145,7 @@ class _LoginFormState extends State<LoginForm> {
           children: [
             // Email
             TextFormField(
+              key: const ValueKey('login_emailField'),
               controller: _emailController,
               decoration: InputDecoration(
                 labelText: l10n.email,
@@ -162,6 +163,7 @@ class _LoginFormState extends State<LoginForm> {
 
             // Password
             TextFormField(
+              key: const ValueKey('login_passwordField'),
               controller: _passwordController,
               obscureText: _obscurePassword,
               decoration: InputDecoration(
@@ -201,6 +203,7 @@ class _LoginFormState extends State<LoginForm> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
+                key: const ValueKey('login_submitButton'),
                 onPressed: _isLoading ? null : _login,
                 child: _isLoading
                     ? const CircularProgressIndicator(
